@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  body { margin: 0; overflow: hidden; background: black; }
+  video, canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: auto;
+  }
+  #coords {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    color: lime;
+    font-size: 20px;
+    font-family: monospace;
+  }
+</style>
+</head>
+<body>
+
+<video id="video" autoplay playsinline muted></video>
+<canvas id="canvas"></canvas>
+<div id="coords">X: -- Y: --</div>
+
+<!-- MediaPipe Hands -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const coords = document.getElementById("coords");
+
+let lastSent = ""; // avoid spamming App Inventor
+
+// 1. Initialize MediaPipe Hands
+const hands = new Hands({
+  locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+});
+
+hands.setOptions({
+  maxNumHands: 1,
+  modelComplexity: 0, // fastest
+  minDetectionConfidence: 0.5,
+  minTrackingConfidence: 0.5
+});
+
+// 2. Handle results
+hands.onResults((results) => {
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+    const wrist = results.multiHandLandmarks[0][0]; // landmark[0] = wrist
+
+    const x = wrist.x;
+    const y = wrist.y;
+
+    coords.innerText = `X: ${x.toFixed(2)}  Y: ${y.toFixed(2)}`;
+
+    const msg = `WRIST:${x.toFixed(2)}:${y.toFixed(2)}`;
+
+    if (window.AppInventor && msg !== lastSent) {
+      window.AppInventor.setWebViewString(msg);
+      lastSent = msg;
+    }
+
+    // Draw wrist point
+    ctx.fillStyle = "lime";
+    ctx.beginPath();
+    ctx.arc(x * canvas.width, y * canvas.height, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+  } else {
+    coords.innerText = "X: --  Y: --";
+  }
+});
+
+// 3. Start camera
+const camera = new Camera(video, {
+  onFrame: async () => {
+    await hands.send({ image: video });
+  },
+  width: 640,
+  height: 480
+});
+
+camera.start();
+</script>
+
+</body>
+</html>
